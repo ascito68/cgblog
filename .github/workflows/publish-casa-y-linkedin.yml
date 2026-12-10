@@ -1,0 +1,52 @@
+name: Publish Casa Y to LinkedIn only
+on:
+  push:
+    branches: [codex/linkedin-casa-y-20261210]
+    paths: [.github/workflows/publish-casa-y-linkedin.yml]
+permissions:
+  contents: read
+concurrency:
+  group: publish-casa-y-linkedin
+  cancel-in-progress: false
+jobs:
+  linkedin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout approved article
+        uses: actions/checkout@v4
+      - name: Verify credentials and publish to LinkedIn
+        env:
+          LINKEDIN_TOKEN: ${{ secrets.LINKEDIN_TOKEN }}
+          LINKEDIN_PERSON_ID: ${{ secrets.LINKEDIN_PERSON_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          sys.path.insert(0, "scripts")
+          import social_post as social
+          if not social.LINKEDIN_TOKEN or not social.LINKEDIN_PERSON_ID:
+              raise SystemExit("LinkedIn credentials are missing.")
+          request = urllib.request.Request(
+              "https://api.linkedin.com/v2/userinfo",
+              headers={"Authorization": "Bearer " + social.LINKEDIN_TOKEN},
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  profile = json.load(response)
+              if profile.get("sub") != social.LINKEDIN_PERSON_ID:
+                  raise SystemExit("Token belongs to a different LinkedIn profile. No post sent.")
+              print("LinkedIn credentials and profile verified.")
+              path = "post/casa-y-legnoarchitettura-58.html"
+              title, lede, image = social.extract(path)
+              if not title or not lede or not image:
+                  raise SystemExit("Article metadata or opening image missing.")
+              link = social.SITE + "/" + path
+              result = social.post_linkedin(title, lede, link, image)
+              identifier = result.get("id", "")
+              print("LinkedIn publication successful: " + identifier)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  summary.write("Published Casa Y to LinkedIn only.\\nPost ID: " + identifier + "\\n")
+          except urllib.error.HTTPError as error:
+              print("LinkedIn API error: HTTP " + str(error.code))
+              print(error.read().decode()[:800])
+              raise SystemExit(1)
+          PY

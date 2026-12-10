@@ -67,7 +67,7 @@ jobs:
               time.sleep(3)
               payload = {
                   "author": owner,
-                  "commentary": title + "\\n\\n" + lede + "\\n\\nLeggi sul diario: " + link,
+                  "commentary": title + "\n\n" + lede + "\n\nLeggi sul diario: " + link,
                   "visibility": "PUBLIC",
                   "distribution": {"feedDistribution": "MAIN_FEED",
                                    "targetEntities": [], "thirdPartyDistributionChannels": []},
@@ -84,7 +84,7 @@ jobs:
               identifier = result.get("id", "")
               print("LinkedIn publication successful: " + identifier)
               with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-                  summary.write("Published Casa Y to LinkedIn only.\\nPost ID: " + identifier + "\\n")
+                  summary.write("Published Casa Y to LinkedIn only.\nPost ID: " + identifier + "\n")
           except urllib.error.HTTPError as error:
               print("LinkedIn API error: HTTP " + str(error.code))
               print(error.read().decode()[:800])

@@ -40,7 +40,47 @@ jobs:
               if not title or not lede or not image:
                   raise SystemExit("Article metadata or opening image missing.")
               link = social.SITE + "/" + path
-              result = social.post_linkedin(title, lede, link, image)
+              owner = "urn:li:person:" + social.LINKEDIN_PERSON_ID
+              headers = {
+                  "Authorization": "Bearer " + social.LINKEDIN_TOKEN,
+                  "Content-Type": "application/json",
+                  "LinkedIn-Version": "202610",
+                  "X-Restli-Protocol-Version": "2.0.0",
+              }
+              init_request = urllib.request.Request(
+                  "https://api.linkedin.com/rest/images?action=initializeUpload",
+                  data=json.dumps({"initializeUploadRequest": {"owner": owner}}).encode(),
+                  headers=headers,
+              )
+              with urllib.request.urlopen(init_request, timeout=60) as response:
+                  upload = json.load(response)["value"]
+              with urllib.request.urlopen(image, timeout=60) as response:
+                  image_bytes = response.read()
+              upload_request = urllib.request.Request(
+                  upload["uploadUrl"], data=image_bytes, method="PUT",
+                  headers={"Authorization": "Bearer " + social.LINKEDIN_TOKEN,
+                           "Content-Type": "image/jpeg"},
+              )
+              with urllib.request.urlopen(upload_request, timeout=60) as response:
+                  print("LinkedIn opening image uploaded.")
+              import time
+              time.sleep(3)
+              payload = {
+                  "author": owner,
+                  "commentary": title + "\\n\\n" + lede + "\\n\\nLeggi sul diario: " + link,
+                  "visibility": "PUBLIC",
+                  "distribution": {"feedDistribution": "MAIN_FEED",
+                                   "targetEntities": [], "thirdPartyDistributionChannels": []},
+                  "content": {"media": {"title": title, "id": upload["image"]}},
+                  "lifecycleState": "PUBLISHED", "isReshareDisabledByAuthor": False,
+              }
+              post_request = urllib.request.Request(
+                  "https://api.linkedin.com/rest/posts",
+                  data=json.dumps(payload).encode(), headers=headers,
+              )
+              with urllib.request.urlopen(post_request, timeout=60) as response:
+                  result = {"id": response.headers.get("x-restli-id", "")}
+                  print("LinkedIn HTTP status: " + str(response.status))
               identifier = result.get("id", "")
               print("LinkedIn publication successful: " + identifier)
               with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
